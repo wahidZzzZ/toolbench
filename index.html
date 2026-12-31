@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toolbench: free file tools</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--line:#b9ccc6;--accent:#0b7a66;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10201d;--card:#18302b;--ink:#e3f1ed;--line:#355a52;--accent:#5fd3bb;--on:#062019}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:720px;padding:24px 16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:2rem;margin:0}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+button,input,.dl{font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);max-width:100%}
+button{cursor:pointer}
+button[aria-pressed=true],.go,.dl{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.dl{display:inline-block;text-decoration:none;margin:8px 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+section>*{margin:6px 4px 6px 0}
+canvas,img{max-width:100%;height:auto;display:block}
+#ic{touch-action:none;cursor:move}
+</style>
+</head>
+<body>
+<h1>Toolbench</h1>
+<p>Your files stay on your device. Nothing is uploaded.</p>
+<nav>
+<button data-t="img" aria-pressed="true">Text on image</button>
+<button data-t="pdf" aria-pressed="false">PDF to image</button>
+<button data-t="mp3" aria-pressed="false">MP4 to MP3</button>
+</nav>
+
+<section id="img">
+<input type="file" id="if" accept="image/*">
+<input id="tx" placeholder="Type your text" aria-label="Text">
+<label>Size <input type="range" id="sz" min="2" max="20" value="8"></label>
+<label>Color <input type="color" id="co" value="#ffffff"></label>
+<p>Tap or drag on the picture to place the text.</p>
+<canvas id="ic" width="0" height="0"></canvas>
+<button class="go" id="save">Download image</button>
+</section>
+
+<section id="pdf" hidden>
+<input type="file" id="pf" accept="application/pdf">
+<p id="ps">Choose a PDF. Each page becomes a PNG.</p>
+<div id="pages"></div>
+</section>
+
+<section id="mp3" hidden>
+<input type="file" id="vf" accept="video/mp4,audio/*">
+<p id="ms">Choose an MP4. Short videos work best.</p>
+<div id="out"></div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(o=>{
+    o.setAttribute('aria-pressed',o===b);
+    $(o.dataset.t).hidden=o!==b;
+  });
+});
+function link(href,name,label){
+  const a=document.createElement('a');
+  a.href=href;a.download=name;a.textContent=label;a.className='dl';
+  return a;
+}
+
+const c=$('ic'),x=c.getContext('2d');
+let pic=null,pos={x:.5,y:.5};
+function draw(){
+  if(!pic)return;
+  c.width=pic.width;c.height=pic.height;
+  x.drawImage(pic,0,0);
+  x.font=`bold ${c.width*$('sz').value/100}px sans-serif`;
+  x.fillStyle=$('co').value;x.textAlign='center';x.textBaseline='middle';
+  x.fillText($('tx').value,pos.x*c.width,pos.y*c.height);
+}
+$('if').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const i=new Image();
+  i.onload=()=>{pic=i;draw()};
+  i.onerror=()=>alert('This image could not be opened. Try JPG or PNG.');
+  i.src=URL.createObjectURL(f);
+};
+['tx','sz','co'].forEach(id=>$(id).oninput=draw);
+function move(e){
+  const r=c.getBoundingClientRect();
+  pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+  draw();
+}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);move(e)};
+c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))move(e)};
+$('save').onclick=()=>{
+  if(!pic)return alert('Choose an image first.');
+  link(c.toDataURL('image/png'),'edited.png','').click();
+};
+
+$('pf').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('pages').innerHTML='';
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+    for(let n=1;n<=doc.numPages;n++){
+      $('ps').textContent=`Converting page ${n} of ${doc.numPages}`;
+      const p=await doc.getPage(n),v=p.getViewport({scale:2}),cv=document.createElement('canvas');
+      cv.width=v.width;cv.height=v.height;
+      await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
+      const url=cv.toDataURL('image/png'),img=new Image();
+      img.src=url;
+      $('pages').append(img,link(url,`page-${n}.png`,`Download page ${n}`));
+    }
+    $('ps').textContent='Done.';
+  }catch(err){$('ps').textContent='This PDF could not be opened. It may be locked or damaged.'}
+};
+
+$('vf').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('out').innerHTML='';$('ms').textContent='Reading audio';
+  let ctx;
+  try{
+    ctx=new AudioContext();
+    const a=await ctx.decodeAudioData(await f.arrayBuffer());
+    const ch=Math.min(2,a.numberOfChannels);
+    const enc=new lamejs.Mp3Encoder(ch,a.sampleRate,128);
+    const to16=d=>Int16Array.from(d,s=>Math.max(-1,Math.min(1,s))*32767);
+    const l=to16(a.getChannelData(0)),r=ch>1?to16(a.getChannelData(1)):null;
+    const parts=[];
+    for(let i=0,k=0;i<l.length;i+=1152,k++){
+      const L=l.subarray(i,i+1152);
+      parts.push(r?enc.encodeBuffer(L,r.subarray(i,i+1152)):enc.encodeBuffer(L));
+      if(k%200===0){
+        $('ms').textContent=`Converting ${Math.round(i/l.length*100)}%`;
+        await new Promise(res=>setTimeout(res));
+      }
+    }
+    parts.push(enc.flush());
+    const url=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
+    $('out').append(link(url,f.name.replace(/\.\w+$/,'')+'.mp3','Download MP3'));
+    $('ms').textContent='Done.';
+  }catch(err){$('ms').textContent='No readable audio found. Try another file or browser.'}
+  finally{if(ctx)ctx.close()}
+};
+</script>
+</body>
+</html>
