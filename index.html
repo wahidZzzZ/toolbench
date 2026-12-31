@@ -4,10 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Toolbench - Free Tools</title>
+<title>Toolbench: Free File Tools</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
 <style>
 :root {
@@ -16,6 +17,7 @@
   --ink:#14302b;
   --line:#b9ccc6;
   --accent:#0b7a66;
+  --on:#fff;
 }
 
 @media(prefers-color-scheme:dark) {
@@ -26,6 +28,7 @@
     --ink:#e3f1ed;
     --line:#355a52;
     --accent:#5fd3bb;
+    --on:#062019;
   }
 }
 
@@ -40,7 +43,12 @@ body {
   font:16px/1.5 system-ui,sans-serif;
 }
 
-h1 {font-size:2rem;margin:0}
+h1 {
+  font-size:2rem;
+  margin:0;
+}
+
+h2 {font-size:1.4rem}
 
 nav {
   display:flex;
@@ -49,7 +57,7 @@ nav {
   margin:20px 0;
 }
 
-button,input,.dl {
+button,input,.dl,textarea {
   font:inherit;
   padding:10px 14px;
   border:1px solid var(--line);
@@ -59,13 +67,22 @@ button,input,.dl {
   max-width:100%;
 }
 
+input[type=file] {width:100%}
+
 button {cursor:pointer}
 
 button[aria-pressed=true],
 .go,.dl {
   background:var(--accent);
-  color:white;
+  color:var(--on);
   border-color:var(--accent);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
 }
 
 section {
@@ -75,23 +92,32 @@ section {
   padding:16px;
 }
 
-section>* {margin:6px 4px 6px 0}
+section>* {
+  margin:6px 4px 6px 0;
+}
+
+hr {
+  border:0;
+  border-top:1px solid var(--line);
+  margin:20px 0;
+}
+
+canvas,img {
+  max-width:100%;
+  height:auto;
+  display:block;
+}
 
 #qo {
-  background:white;
+  background:#fff;
   padding:16px;
   width:fit-content;
-  margin-top:15px;
+  margin:14px 0;
 }
 
 #qo:empty {display:none}
 
-.result {
-  padding:14px;
-  background:var(--bg);
-  border-radius:8px;
-  margin-top:12px;
-}
+#qo img {max-width:100%}
 
 .dl {
   display:inline-block;
@@ -99,40 +125,101 @@ section>* {margin:6px 4px 6px 0}
   margin:8px 0;
 }
 
-small {opacity:.75}
+.result {
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:12px;
+  margin-top:12px;
+}
+
+textarea {
+  width:100%;
+  min-height:90px;
+  resize:vertical;
+}
+
+.status {
+  margin-top:12px;
+  font-size:14px;
+}
+
+[hidden] {display:none!important}
 </style>
 </head>
 
 <body>
 
-<h1>Toolbench</h1>
-<p>Your free mini toolbox. Tools work directly on your device.</p>
+<header>
+  <h1>Toolbench</h1>
+  <p>Your free file tools. Simple, fast and private.</p>
+  <small>Files are processed locally on your device.</small>
+</header>
 
-<nav>
-<button data-t="qr" aria-pressed="true">Text to QR</button>
-<button data-t="pdf" aria-pressed="false">Photos to PDF</button>
-<button data-t="refresh" aria-pressed="false">Refresh Rate</button>
+<nav aria-label="Tools">
+  <button data-t="qr" aria-pressed="true">QR Tools</button>
+  <button data-t="pdf" aria-pressed="false">Photos to PDF</button>
 </nav>
 
-<!-- QR CODE -->
+<!-- QR TOOLS -->
 
 <section id="qr">
 
-<h2>Text to QR Code</h2>
-<p>Convert any text, message or website link into a QR code.</p>
+  <h2>QR Code Tools</h2>
+  <p>Create a QR code or extract text from an existing QR image.</p>
 
-<input id="qt" placeholder="Enter text or URL" maxlength="300" style="width:100%">
+  <hr>
 
-<br>
+  <h3>Text to QR Code</h3>
 
-<button class="go" id="qb">Generate QR Code</button>
-<button id="qc">Clear</button>
+  <label for="qt">Enter text or website link</label>
 
-<div id="qo"></div>
+  <input
+    id="qt"
+    type="text"
+    maxlength="3000"
+    placeholder="https://example.com"
+    style="width:100%"
+  >
 
-<div id="qstatus"></div>
+  <br><br>
 
-<button id="qd" hidden>Download QR Code</button>
+  <button class="go" id="qb">Generate QR</button>
+  <button id="qc">Clear</button>
+
+  <div id="qo"></div>
+
+  <button id="qd" hidden>Download QR Code</button>
+
+  <p id="qstatus" class="status" aria-live="polite"></p>
+
+  <hr>
+
+  <h3>QR Code to Text</h3>
+
+  <p>Upload an image containing a QR code to extract its contents.</p>
+
+  <input
+    type="file"
+    id="qfile"
+    accept="image/*"
+  >
+
+  <br><br>
+
+  <button class="go" id="decodeBtn">Decode QR Image</button>
+
+  <div id="qrResult" class="result" hidden>
+
+    <strong>Extracted text:</strong>
+
+    <textarea id="decodedText" readonly></textarea>
+
+    <button id="copyQR">Copy Text</button>
+
+  </div>
+
+  <p id="decodeStatus" class="status" aria-live="polite"></p>
 
 </section>
 
@@ -140,33 +227,20 @@ small {opacity:.75}
 
 <section id="pdf" hidden>
 
-<h2>Photos to PDF</h2>
-<p>Select multiple photos. Each photo becomes one PDF page.</p>
+  <h2>Photos to PDF</h2>
 
-<input type="file" id="pf" accept="image/*" multiple>
+  <p>Select multiple photos. Each photo becomes one PDF page.</p>
 
-<p id="ps">Choose your photos to create a PDF.</p>
+  <input
+    type="file"
+    id="pf"
+    accept="image/*"
+    multiple
+  >
 
-</section>
-
-<!-- REFRESH RATE CALCULATOR -->
-
-<section id="refresh" hidden>
-
-<h2>Phone Refresh Rate Calculator</h2>
-
-<p>Enter your phone's display refresh rate in Hz.</p>
-
-<label for="hz">Refresh rate (Hz)</label><br>
-
-<input type="number" id="hz" placeholder="Example: 120" min="1" max="1000" value="120">
-
-<br><br>
-
-<button class="go" id="calculate">Calculate</button>
-<button id="reset">Reset</button>
-
-<div id="rr"></div>
+  <p id="ps" class="status" aria-live="polite">
+    Choose your photos to create a PDF.
+  </p>
 
 </section>
 
@@ -176,79 +250,232 @@ const $ = id => document.getElementById(id);
 
 // NAVIGATION
 
-document.querySelectorAll('nav button').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(o => {
-      o.setAttribute('aria-pressed',o===b);
-      $(o.dataset.t).hidden = o!==b;
+document.querySelectorAll('nav button').forEach(button => {
+
+  button.onclick = () => {
+
+    document.querySelectorAll('nav button').forEach(other => {
+
+      const active = other === button;
+
+      other.setAttribute('aria-pressed',String(active));
+      $(other.dataset.t).hidden = !active;
+
     });
+
   };
+
 });
 
-// QR GENERATOR
 
-let qrCanvas = null;
+// TEXT TO QR
+
+let qrReady = false;
 
 $('qb').onclick = () => {
 
-  const text = $('qt').value.trim();
+  const value = $('qt').value.trim();
 
-  if(!text) {
-    $('qstatus').textContent = 'Please enter some text first.';
+  if(!value) {
+    $('qstatus').textContent = 'Please enter text or a URL.';
+    return;
+  }
+
+  if(typeof QRCode === 'undefined') {
+    $('qstatus').textContent = 'QR library unavailable. Check your internet connection.';
     return;
   }
 
   $('qo').innerHTML = '';
 
   new QRCode($('qo'), {
-    text:text,
+    text:value,
     width:250,
     height:250,
     correctLevel:QRCode.CorrectLevel.H
   });
 
+  qrReady = true;
+  $('qd').hidden = false;
   $('qstatus').textContent = 'QR code generated successfully!';
 
-  $('qd').hidden = false;
-
-  setTimeout(() => {
-    qrCanvas = $('qo').querySelector('canvas');
-  },100);
 };
 
 $('qc').onclick = () => {
+
   $('qt').value = '';
   $('qo').innerHTML = '';
-  $('qstatus').textContent = '';
   $('qd').hidden = true;
-  qrCanvas = null;
+  $('qstatus').textContent = '';
+  qrReady = false;
+
 };
+
+
+// DOWNLOAD QR
 
 $('qd').onclick = () => {
 
+  if(!qrReady) return;
+
   const canvas = $('qo').querySelector('canvas');
 
-  if(!canvas) {
-    $('qstatus').textContent = 'Generate a QR code first.';
+  if(canvas) {
+
+    const link = document.createElement('a');
+
+    link.href = canvas.toDataURL('image/png');
+    link.download = 'toolbench-qr.png';
+    link.click();
+
     return;
+
   }
 
-  const a = document.createElement('a');
-  a.href = canvas.toDataURL('image/png');
-  a.download = 'my-qrcode.png';
-  a.click();
+  const img = $('qo').querySelector('img');
+
+  if(img && img.src) {
+
+    const link = document.createElement('a');
+
+    link.href = img.src;
+    link.download = 'toolbench-qr.png';
+    link.click();
+
+  }
 
 };
 
-// PHOTOS TO PDF
 
-async function toCanvas(file) {
+// QR IMAGE TO TEXT
 
-  const img = new Image();
+$('decodeBtn').onclick = async () => {
+
+  const file = $('qfile').files[0];
+
+  $('qrResult').hidden = true;
+  $('decodeStatus').textContent = '';
+
+  if(!file) {
+    $('decodeStatus').textContent = 'Please select a QR image.';
+    return;
+  }
+
+  if(!file.type.startsWith('image/')) {
+    $('decodeStatus').textContent = 'Please select an image file.';
+    return;
+  }
+
+  if(typeof jsQR === 'undefined') {
+    $('decodeStatus').textContent = 'QR decoder unavailable. Check your internet connection.';
+    return;
+  }
+
+  $('decodeStatus').textContent = 'Reading QR image...';
+
   const url = URL.createObjectURL(file);
 
   try {
+
+    const img = new Image();
+
     img.src = url;
+
+    await img.decode();
+
+    const maxSize = 2500;
+
+    const scale = Math.min(
+      1,
+      maxSize / Math.max(img.naturalWidth,img.naturalHeight)
+    );
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+    const data = ctx.getImageData(
+      0,0,canvas.width,canvas.height
+    );
+
+    const result = jsQR(
+      data.data,
+      data.width,
+      data.height,
+      {inversionAttempts:'attemptBoth'}
+    );
+
+    if(!result) {
+
+      $('decodeStatus').textContent =
+        'No QR code found. Try a clearer or larger image.';
+
+      return;
+
+    }
+
+    $('decodedText').value = result.data;
+    $('qrResult').hidden = false;
+
+    $('decodeStatus').textContent =
+      'QR code decoded successfully!';
+
+  } catch(error) {
+
+    $('decodeStatus').textContent =
+      'Could not read this image. Try another image.';
+
+  } finally {
+
+    URL.revokeObjectURL(url);
+
+  }
+
+};
+
+
+// COPY EXTRACTED TEXT
+
+$('copyQR').onclick = async () => {
+
+  const text = $('decodedText').value;
+
+  try {
+
+    await navigator.clipboard.writeText(text);
+
+    $('decodeStatus').textContent = 'Text copied!';
+
+  } catch(error) {
+
+    $('decodedText').focus();
+    $('decodedText').select();
+
+    $('decodeStatus').textContent =
+      'Select the text and copy it manually.';
+
+  }
+
+};
+
+
+// IMAGE TO CANVAS
+
+async function toCanvas(file) {
+
+  const url = URL.createObjectURL(file);
+
+  try {
+
+    const img = new Image();
+
+    img.src = url;
+
     await img.decode();
 
     const scale = Math.min(
@@ -256,28 +483,40 @@ async function toCanvas(file) {
       2000 / Math.max(img.width,img.height)
     );
 
-    const c = document.createElement('canvas');
+    const canvas = document.createElement('canvas');
 
-    c.width = img.width * scale;
-    c.height = img.height * scale;
+    canvas.width = Math.round(img.width*scale);
+    canvas.height = Math.round(img.height*scale);
 
-    const ctx = c.getContext('2d');
+    const ctx = canvas.getContext('2d');
 
     ctx.fillStyle = '#fff';
-    ctx.fillRect(0,0,c.width,c.height);
 
-    ctx.drawImage(img,0,0,c.width,c.height);
+    ctx.fillRect(0,0,canvas.width,canvas.height);
 
-    return c;
+    ctx.drawImage(
+      img,
+      0,0,
+      canvas.width,
+      canvas.height
+    );
+
+    return canvas;
 
   } finally {
+
     URL.revokeObjectURL(url);
+
   }
+
 }
 
-$('pf').onchange = async e => {
 
-  const files = [...e.target.files];
+// PHOTOS TO PDF
+
+$('pf').onchange = async event => {
+
+  const files = [...event.target.files];
 
   if(!files.length) return;
 
@@ -285,100 +524,62 @@ $('pf').onchange = async e => {
 
   try {
 
+    if(!window.jspdf) {
+      throw new Error('PDF library unavailable');
+    }
+
     let pdf;
 
-    for(const file of files) {
+    for(let i=0;i<files.length;i++) {
 
-      const c = await toCanvas(file);
+      const canvas = await toCanvas(files[i]);
 
-      const size = [c.width,c.height];
-      const orientation = c.width > c.height ? 'l':'p';
+      const size = [canvas.width,canvas.height];
+
+      const orientation =
+        canvas.width > canvas.height ? 'l':'p';
 
       if(pdf) {
+
         pdf.addPage(size,orientation);
+
       } else {
+
         pdf = new jspdf.jsPDF({
           unit:'px',
           format:size,
           orientation,
           hotfixes:['px_scaling']
         });
+
       }
 
       pdf.addImage(
-        c.toDataURL('image/jpeg',0.85),
+        canvas.toDataURL('image/jpeg',0.85),
         'JPEG',
-        0,0,c.width,c.height
+        0,
+        0,
+        canvas.width,
+        canvas.height
       );
+
+      $('ps').textContent =
+        `Processing photo ${i+1} of ${files.length}...`;
 
     }
 
-    pdf.save('photos.pdf');
-
-    $('ps').textContent = 'PDF created successfully!';
-
-  } catch(err) {
+    pdf.save('toolbench-photos.pdf');
 
     $('ps').textContent =
-      'Could not process a photo. Try JPG or PNG.';
+      'PDF created successfully!';
+
+  } catch(error) {
+
+    $('ps').textContent =
+      'Could not create PDF. Try JPG or PNG images.';
 
   }
 
-};
-
-// REFRESH RATE CALCULATOR
-
-$('calculate').onclick = () => {
-
-  const hz = Number($('hz').value);
-
-  if(!Number.isFinite(hz) || hz < 1 || hz > 1000) {
-    $('rr').innerHTML =
-      '<p>Please enter a valid refresh rate between 1 and 1000 Hz.</p>';
-    return;
-  }
-
-  const frameTime = 1000 / hz;
-  const framesPerSecond = hz;
-
-  $('rr').innerHTML = `
-    <div class="result">
-
-      <h3>Calculation Results</h3>
-
-      <p><strong>Refresh Rate:</strong> ${hz} Hz</p>
-
-      <p><strong>Refreshes per second:</strong>
-      ${framesPerSecond}</p>
-
-      <p><strong>Time per refresh:</strong>
-      ${frameTime.toFixed(3)} ms</p>
-
-      <p><strong>Time per refresh in seconds:</strong>
-      ${(1/hz).toFixed(6)} s</p>
-
-      <hr>
-
-      <p><strong>60 Hz:</strong> 16.667 ms</p>
-      <p><strong>90 Hz:</strong> 11.111 ms</p>
-      <p><strong>120 Hz:</strong> 8.333 ms</p>
-      <p><strong>144 Hz:</strong> 6.944 ms</p>
-      <p><strong>165 Hz:</strong> 6.061 ms</p>
-      <p><strong>240 Hz:</strong> 4.167 ms</p>
-
-      <small>
-      Note: This is the theoretical time between display
-      refreshes, not a measurement of actual phone performance.
-      </small>
-
-    </div>
-  `;
-
-};
-
-$('reset').onclick = () => {
-  $('hz').value = 120;
-  $('rr').innerHTML = '';
 };
 
 </script>
