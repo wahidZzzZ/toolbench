@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Toolbench: free file tools</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--line:#b9ccc6;--accent:#0b7a66;--on:#fff}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10201d;--card:#18302b;--ink:#e3f1ed;--line:#355a52;--accent:#5fd3bb;--on:#062019}}
@@ -19,41 +19,43 @@ button[aria-pressed=true],.go,.dl{background:var(--accent);color:var(--on);borde
 .dl{display:inline-block;text-decoration:none;margin:8px 0}
 section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
 section>*{margin:6px 4px 6px 0}
-canvas,img{max-width:100%;height:auto;display:block}
-#ic{touch-action:none;cursor:move}
+#ec{touch-action:none}canvas,img{max-width:100%;height:auto;display:block}
+#qo{background:#fff;padding:16px;width:fit-content}#qo:empty{display:none}
 </style>
 </head>
 <body>
 <h1>Toolbench</h1>
 <p>Your files stay on your device. Nothing is uploaded.</p>
 <nav>
-<button data-t="img" aria-pressed="true">Text on image</button>
-<button data-t="pdf" aria-pressed="false">PDF to image</button>
-<button data-t="mp3" aria-pressed="false">MP4 to MP3</button>
+<button data-t="ed" aria-pressed="false">Edit text in image</button>
+<button data-t="zip" aria-pressed="true">Compress photo</button>
+<button data-t="pdf" aria-pressed="false">Photos to PDF</button>
+<button data-t="qr" aria-pressed="false">QR code</button>
 </nav>
-
-<section id="img">
-<input type="file" id="if" accept="image/*">
-<input id="tx" placeholder="Type your text" aria-label="Text">
-<label>Size <input type="range" id="sz" min="2" max="20" value="8"></label>
-<label>Color <input type="color" id="co" value="#ffffff"></label>
-<p>Tap or drag on the picture to place the text.</p>
-<canvas id="ic" width="0" height="0"></canvas>
-<button class="go" id="save">Download image</button>
+<section id="ed" hidden>
+<input type="file" id="ef" accept="image/*">
+<p>Drag a box over the old words, type the new ones, then tap Replace.</p>
+<canvas id="ec" width="0" height="0"></canvas>
+<input id="et" placeholder="New text" aria-label="New text">
+<label>Text color <input type="color" id="ek" value="#000000"></label>
+<button class="go" id="er">Replace</button>
+<button id="es">Download image</button>
 </section>
-
+<section id="zip">
+<input type="file" id="cf" accept="image/*">
+<label>Quality <input type="range" id="q" min="30" max="90" value="70"></label>
+<p id="cs">Choose a photo to make its file smaller.</p>
+<div id="co"></div>
+</section>
 <section id="pdf" hidden>
-<input type="file" id="pf" accept="application/pdf">
-<p id="ps">Choose a PDF. Each page becomes a PNG.</p>
-<div id="pages"></div>
+<input type="file" id="pf" accept="image/*" multiple>
+<p id="ps">Choose photos. Each one becomes a page.</p>
 </section>
-
-<section id="mp3" hidden>
-<input type="file" id="vf" accept="video/mp4,audio/*">
-<p id="ms">Choose an MP4. Short videos work best.</p>
-<div id="out"></div>
+<section id="qr" hidden>
+<input id="qt" placeholder="Link or text" aria-label="Link or text" maxlength="300">
+<button class="go" id="qb">Make QR code</button>
+<div id="qo"></div>
 </section>
-
 <script>
 const $=id=>document.getElementById(id);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
@@ -62,87 +64,83 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
     $(o.dataset.t).hidden=o!==b;
   });
 });
-function link(href,name,label){
-  const a=document.createElement('a');
-  a.href=href;a.download=name;a.textContent=label;a.className='dl';
-  return a;
+async function toCanvas(f){
+  const i=new Image();i.src=URL.createObjectURL(f);await i.decode();
+  const k=Math.min(1,2000/Math.max(i.width,i.height)),c=document.createElement('canvas');
+  c.width=i.width*k;c.height=i.height*k;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  x.drawImage(i,0,0,c.width,c.height);
+  return c;
 }
-
-const c=$('ic'),x=c.getContext('2d');
-let pic=null,pos={x:.5,y:.5};
-function draw(){
-  if(!pic)return;
-  c.width=pic.width;c.height=pic.height;
-  x.drawImage(pic,0,0);
-  x.font=`bold ${c.width*$('sz').value/100}px sans-serif`;
-  x.fillStyle=$('co').value;x.textAlign='center';x.textBaseline='middle';
-  x.fillText($('tx').value,pos.x*c.width,pos.y*c.height);
+async function compress(){
+  const f=$('cf').files[0];if(!f)return;
+  $('co').innerHTML='';
+  try{
+    const c=await toCanvas(f);
+    c.toBlob(b=>{
+      const a=document.createElement('a');
+      a.className='dl';a.textContent='Download smaller photo';
+      a.href=URL.createObjectURL(b);a.download='compressed.jpg';
+      $('co').replaceChildren(a);
+      $('cs').textContent=`Before: ${Math.round(f.size/1024)} KB. After: ${Math.round(b.size/1024)} KB.`;
+    },'image/jpeg',$('q').value/100);
+  }catch(e){$('cs').textContent='This photo could not be opened. Try JPG or PNG.'}
 }
-$('if').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const i=new Image();
-  i.onload=()=>{pic=i;draw()};
-  i.onerror=()=>alert('This image could not be opened. Try JPG or PNG.');
-  i.src=URL.createObjectURL(f);
-};
-['tx','sz','co'].forEach(id=>$(id).oninput=draw);
-function move(e){
-  const r=c.getBoundingClientRect();
-  pos={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
-  draw();
-}
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);move(e)};
-c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))move(e)};
-$('save').onclick=()=>{
-  if(!pic)return alert('Choose an image first.');
-  link(c.toDataURL('image/png'),'edited.png','').click();
-};
-
+$('cf').onchange=$('q').onchange=compress;
 $('pf').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  $('pages').innerHTML='';
+  const files=[...e.target.files];if(!files.length)return;
+  $('ps').textContent='Making your PDF';
   try{
-    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
-    for(let n=1;n<=doc.numPages;n++){
-      $('ps').textContent=`Converting page ${n} of ${doc.numPages}`;
-      const p=await doc.getPage(n),v=p.getViewport({scale:2}),cv=document.createElement('canvas');
-      cv.width=v.width;cv.height=v.height;
-      await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
-      const url=cv.toDataURL('image/png'),img=new Image();
-      img.src=url;
-      $('pages').append(img,link(url,`page-${n}.png`,`Download page ${n}`));
+    let d;
+    for(const f of files){
+      const c=await toCanvas(f),size=[c.width,c.height],o=c.width>c.height?'l':'p';
+      if(d)d.addPage(size,o);else d=new jspdf.jsPDF({unit:'px',format:size,orientation:o,hotfixes:['px_scaling']});
+      d.addImage(c.toDataURL('image/jpeg',.85),'JPEG',0,0,c.width,c.height);
     }
-    $('ps').textContent='Done.';
-  }catch(err){$('ps').textContent='This PDF could not be opened. It may be locked or damaged.'}
+    d.save('photos.pdf');$('ps').textContent='Done.';
+  }catch(err){$('ps').textContent='A photo could not be opened. Try JPG or PNG.'}
 };
-
-$('vf').onchange=async e=>{
+$('qb').onclick=()=>{
+  $('qo').innerHTML='';
+  const t=$('qt').value.trim();
+  if(t)new QRCode($('qo'),{text:t,width:220,height:220});
+};
+const c=$('ec'),x=c.getContext('2d');
+let clean,start,box;
+$('ef').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  $('out').innerHTML='';$('ms').textContent='Reading audio';
-  let ctx;
   try{
-    ctx=new AudioContext();
-    const a=await ctx.decodeAudioData(await f.arrayBuffer());
-    const ch=Math.min(2,a.numberOfChannels);
-    const enc=new lamejs.Mp3Encoder(ch,a.sampleRate,128);
-    const to16=d=>Int16Array.from(d,s=>Math.max(-1,Math.min(1,s))*32767);
-    const l=to16(a.getChannelData(0)),r=ch>1?to16(a.getChannelData(1)):null;
-    const parts=[];
-    for(let i=0,k=0;i<l.length;i+=1152,k++){
-      const L=l.subarray(i,i+1152);
-      parts.push(r?enc.encodeBuffer(L,r.subarray(i,i+1152)):enc.encodeBuffer(L));
-      if(k%200===0){
-        $('ms').textContent=`Converting ${Math.round(i/l.length*100)}%`;
-        await new Promise(res=>setTimeout(res));
-      }
-    }
-    parts.push(enc.flush());
-    const url=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
-    $('out').append(link(url,f.name.replace(/\.\w+$/,'')+'.mp3','Download MP3'));
-    $('ms').textContent='Done.';
-  }catch(err){$('ms').textContent='No readable audio found. Try another file or browser.'}
-  finally{if(ctx)ctx.close()}
+    const p=await toCanvas(f);
+    c.width=p.width;c.height=p.height;x.drawImage(p,0,0);
+    clean=x.getImageData(0,0,c.width,c.height);box=null;
+  }catch(err){alert('This image could not be opened. Try JPG or PNG.')}
+};
+function at(e){
+  const r=c.getBoundingClientRect(),fit=(v,m)=>Math.max(0,Math.min(m-1,Math.round(v)));
+  return [fit((e.clientX-r.left)*c.width/r.width,c.width),fit((e.clientY-r.top)*c.height/r.height,c.height)];
+}
+c.onpointerdown=e=>{if(clean){c.setPointerCapture(e.pointerId);start=at(e)}};
+c.onpointermove=e=>{
+  if(!c.hasPointerCapture(e.pointerId))return;
+  const [a,b]=at(e);
+  box=[Math.min(a,start[0]),Math.min(b,start[1]),Math.abs(a-start[0]),Math.abs(b-start[1])];
+  x.putImageData(clean,0,0);
+  x.strokeStyle='#e0007a';x.lineWidth=Math.max(2,c.width/300);x.strokeRect(...box);
+};
+$('er').onclick=()=>{
+  if(!box||!box[2]||!box[3])return alert('Drag a box over the words first.');
+  const [l,t,w,h]=box;
+  x.putImageData(clean,0,0);
+  const p=x.getImageData(Math.max(0,l-2),Math.max(0,t-2),1,1).data;
+  x.fillStyle=`rgb(${p[0]},${p[1]},${p[2]})`;x.fillRect(l,t,w,h);
+  x.fillStyle=$('ek').value;x.font=`${h*.8}px sans-serif`;x.textBaseline='middle';
+  x.fillText($('et').value,l,t+h/2,w);
+  clean=x.getImageData(0,0,c.width,c.height);box=null;
+};
+$('es').onclick=()=>{
+  if(!clean)return alert('Choose an image first.');
+  x.putImageData(clean,0,0);
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='edited.png';a.click();
 };
 </script>
 </body>
